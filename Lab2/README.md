@@ -1,19 +1,5 @@
 # Laboratorium 2: GeoPandas i Rasterio (Opole)
 
-**Bezpośredni link do tego sprawozdania:**  
-https://github.com/RomanHuriev/Analiza_danych_przestrzennych/blob/main/Lab2/README.md
-
-## Cel ćwiczenia
-
-Miasto dostało od firmy zewnętrznej plik CSV z odczytami pyłu **PM2.5**. Plik jest „prosto z terenu”, czyli z błędami. Zadanie: odpowiedzieć na dwa pytania:
-
-1. **Które dzielnice Opola mają najgorsze powietrze?**
-2. **Jak wygląda sytuacja w pobliżu szkół podstawowych?**
-
-Dodatkowo (część B) powtórzono w kodzie to, co w Lab1 robiliśmy w QGIS: odczyt Sentinel-2, NDVI, klasyfikacja i statystyki strefowe.
-
-> Dane przestrzenne = zwykłe dane + geometria + układ współrzędnych. Każdy z tych trzech elementów może się zepsuć niezależnie.
-
 Notatniki: `lab_geopandas.ipynb`, `lab_rasterio.ipynb`. Dane wejściowe: folder `dane/`.
 
 ---
@@ -57,7 +43,7 @@ places = gpd.GeoDataFrame(
 
 ### A2. Wczytanie surowych danych
 
-CSV to jeszcze nie dane przestrzenne — zwykła tabela z kolumnami współrzędnych:
+CSV to zwykła tabela z kolumnami współrzędnych:
 
 ```python
 import pandas as pd
@@ -70,9 +56,9 @@ raw.duplicated().sum()
 
 **Punkt kontrolny:** 145×5, min `pm25` = −999, min `lat` ≈ 17,87, braki w lat/lon, 5 duplikatów.
 
-#### Odpowiedź: skąd minimum lat ≈ 17,9?
+#### 🤔 Minimum lat wynosi ok. 17,9. Opole leży na szerokości ok. 50,7°. Skąd się wzięło 17,9?
 
-Opole leży na szerokości ~50,7°. Wartość ~17,9° to w rzeczywistości **długość geograficzna** — w części wierszy kolumny `lat` i `lon` są **zamienione miejscami**. Stąd „szerokość” wygląda jak polska długość.
+Wartość ~17,9° to w rzeczywistości **długość geograficzna** - w części wierszy kolumny `lat` i `lon` są **zamienione miejscami**.
 
 ---
 
@@ -91,9 +77,9 @@ df = df[df["pm25"] >= 0].reset_index(drop=True)
 
 **Punkt kontrolny:** 145 → 140 → 134, naprawione 3 wiersze, na końcu **130** wierszy; lat ~50,6–50,8, pm25 ~9–35.
 
-#### Odpowiedź: dlaczego zamienione współrzędne naprawiamy, a −999 usuwamy?
+#### 🤔 Wiersze z zamienionymi współrzędnymi naprawiliśmy, a wiersze z -999 usunęliśmy. Dlaczego potraktowaliśmy je inaczej?
 
-- **Zamienione lat/lon** da się jednoznacznie odtworzyć (w Polsce lat 49–55, lon 14–24) — to błąd zapisu, nie pomiaru.
+- **Zamienione lat/lon** da się zamieni miejscami - to błąd zapisu, nie pomiaru.
 - **−999** to kod błędu czujnika; prawdziwej wartości PM2.5 nie da się odzyskać, więc wiersz trzeba usunąć.
 
 ---
@@ -109,11 +95,11 @@ sensors = gpd.GeoDataFrame(
 sensors.explore(column="pm25", cmap="Oranges", marker_kwds={"radius": 6})
 ```
 
-**Punkt kontrolny:** Point, EPSG:4326, `total_bounds` ≈ `[17.79, 50.62, 18.02, 50.77]` — punkty w Opolu.
+**Punkt kontrolny:** Point, EPSG:4326, `total_bounds` ≈ `[17.79, 50.62, 18.02, 50.77]` - punkty w Opolu.
 
 ![Czujniki PM2.5 poprawnie w Opolu](wyniki/Screens/Sensory_Opole.png)
 
-#### Odpowiedź: co się stanie przy `points_from_xy(df["lat"], df["lon"])`?
+#### 🤔 Co by się stało, gdyby zamienić argumenty: points_from_xy(df["lat"], df["lon"])? Sprawdź i obejrzyj mapę. Gdzie wylądowały czujniki?
 
 Argumenty są zamienione: x≈50,7 i y≈17,9. Punkty lądują na Półwyspie Arabskim (**Jemen / granica z Omanem**), a nie w Polsce.
 
@@ -123,7 +109,7 @@ Argumenty są zamienione: x≈50,7 i y≈17,9. Punkty lądują na Półwyspie Ar
 
 ### A5. Układy współrzędnych
 
-W EPSG:4326 odległość wychodzi w **stopniach** (~0,045) — bez sensu do buforów i powierzchni. W Polsce liczymy w **EPSG:2180** (PUWG 1992, metry):
+W EPSG:4326 odległość wychodzi w **stopniach** (~0,045) - bez sensu do buforów i powierzchni. W Polsce liczymy w **EPSG:2180** (PUWG 1992, metry):
 
 ```python
 sensors_m = sensors.to_crs("EPSG:2180")
@@ -147,7 +133,7 @@ districts["area_km2"] = districts.area / 1e6
 
 ![Dzielnice Opola](wyniki/Screens/Miejscowosci_Opole.png)
 
-#### Odpowiedź: `.area` bez `to_crs`?
+#### 🤔 Gdyby policzyć .area bez to_crs, jaki wynik byśmy dostali i dlaczego GeoPandas wyświetla wtedy ostrzeżenie?
 
 Wynik w **stopniach kwadratowych** (~0,019°²), nie w km². GeoPandas ostrzega, bo powierzchnia w układzie geograficznym nie ma sensu metrycznego.
 
@@ -182,9 +168,9 @@ Przy ≥3 czujnikach najgorzej:
 
 ![Kartogram średniego PM2.5 w dzielnicach](wyniki/Screens/Miejscowosc_mapi_Opole.png)
 
-#### Odpowiedź: `intersects` zamiast `within`?
+#### 🤔 Spróbuj predicate="intersects" zamiast "within". Czy wynik się zmienił? Dla jakich danych by się zmienił?
 
-Dla tych danych wynik **się nie zmienia** — żaden czujnik nie leży dokładnie na granicy. Różnica pojawiłaby się przy punktach *na linii granicznej*: `within` ich nie złapie, `intersects` — tak (czasem w dwóch poligonach).
+Dla tych danych wynik się nie zmienia(tak samo 130 punktów) - żaden czujnik nie leży dokładnie na granicy. Różnica pojawiłaby się przy punktach na linii granicznej: `within` ich nie złapie, `intersects` - tak.
 
 ---
 
@@ -202,9 +188,9 @@ near_schools = gpd.sjoin(sensors_m, buffers[["name", "geometry"]], predicate="wi
 
 ![Bufory 500 m wokół szkół + czujniki](wyniki/Screens/Szkoly_Opole.png)
 
-#### Odpowiedź: promień 1500 m?
+#### 🤔 Zmień promień na 1500 m. Ile szkół ma teraz czujnik w pobliżu? Dlaczego bufor o promieniu 1500 m policzony w EPSG:4326 (buffer(1500)) byłby katastrofą?
 
-Przy **1500 m** czujnik w pobliżu ma już **wszystkie 19 szkół** (średnie PM2.5 ≈ 21,5 µg/m³). Bufory mocno nachodzą na siebie i pokrywają niemal całe centrum miasta:
+Przy **1500 m** czujnik w pobliżu ma już **wszystkie 19 szkół** (średnie PM2.5 ≈ 21,5 µg/m³). Bufory mocno nachodzą na siebie i pokrywają 50.4% miasta:
 
 ![Bufory 1500 m — duże nachodzenie](wyniki/Screens/Szkoly_1500_Opole.png)
 
@@ -225,7 +211,7 @@ sensors_m.to_file(out / "pm25.gpkg", layer="sensors", driver="GPKG")
 summary.to_crs("EPSG:4326").to_file(out / "pm25_districts.geojson", driver="GeoJSON")
 ```
 
-**Punkt kontrolny:** dwie warstwy w GPKG (`districts`, `sensors`), 29 wierszy, CRS EPSG:2180. Plik można otworzyć w QGIS.
+**Punkt kontrolny:** dwie warstwy w GPKG (`districts`, `sensors`), 29 wierszy, CRS EPSG:2180. Plik można otworzyć w QGIS `wyniki/wyniki.qgz`. 
 
 **Schemat części A:** `read_csv` → czyszczenie → `GeoDataFrame` → `to_crs` → `read_file` → `sjoin` / `buffer` → `to_file`.
 
@@ -236,7 +222,7 @@ summary.to_crs("EPSG:4326").to_file(out / "pm25_districts.geojson", driver="GeoJ
 W Lab1 NDVI i zonal statistics robiliśmy narzędziami QGIS. Tu ten sam pipeline w Pythonie (`lab_rasterio.ipynb`):
 
 1. **Odczyt pasm** Sentinel-2: `B04` (RED) i `B08` (NIR) przez `rasterio.open()`.
-2. **Reprojekcja** do wspólnej siatki **EPSG:2180**, rozdzielczość 10×10 m (`reproject` / `calculate_default_transform`) — odpowiednik „Warp / Reproject” w QGIS.
+2. **Reprojekcja** do wspólnej siatki **EPSG:2180**, rozdzielczość 10×10 m (`reproject` / `calculate_default_transform`) - odpowiednik „Warp / Reproject” w QGIS.
 3. **NDVI** jak w kalkulatorze rastrów:
    $$\text{NDVI} = \frac{\text{B08} - \text{B04}}{\text{B08} + \text{B04}}$$
    Średnia ≈ **0,553** (zakres ok. −0,64 … 0,93).
@@ -253,19 +239,6 @@ W Lab1 NDVI i zonal statistics robiliśmy narzędziami QGIS. Tu ten sam pipeline
 Przy pokryciu sceną ≥50% najwyższe średnie NDVI: **Grudzice (0,717)**, **Nadodrze (0,661)**, **Malina (0,539)**; najniższe — gęsto zabudowane **Stare Miasto (~0,36)** i **Śródmieście (~0,37)**.
 
 ![NDVI + średnie w dzielnicach](wyniki/Screens/rasterio_NDVI_miejscowosc.png)
-
----
-
-## Odpowiedzi na pytania kontrolne (skrót)
-
-| Pytanie | Odpowiedź |
-|--------|-----------|
-| Skąd lat ≈ 17,9? | Zamienione kolumny lat/lon |
-| Naprawa vs usuwanie −999 | Współrzędne da się odtworzyć; −999 to kod błędu bez wartości |
-| `points_from_xy(lat, lon)` | Punkty w Jemenie (patrz screenshot) |
-| `.area` bez `to_crs` | Stopnie² + ostrzeżenie |
-| `intersects` vs `within` | Tu to samo; różnica przy punktach na granicy |
-| Bufor 1500 m | **19/19** szkół z czujnikiem; w 4326 `buffer(1500)` = 1500° |
 
 ---
 
